@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import android.speech.tts.TextToSpeech
 import java.util.Locale
 
@@ -16,6 +17,7 @@ class ReminderService : Service(), TextToSpeech.OnInitListener {
     private val handler = Handler(Looper.getMainLooper())
     private var tts: TextToSpeech? = null
     private var ready = false
+    private var wakeLock: PowerManager.WakeLock? = null
     private val interval = 5 * 60 * 1000L
     private val speakTask = object : Runnable {
         override fun run() {
@@ -40,6 +42,8 @@ class ReminderService : Service(), TextToSpeech.OnInitListener {
                 .setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setOngoing(true).build()
         }
         startForeground(7, notification)
+        val pm = getSystemService(POWER_SERVICE) as PowerManager
+        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SalawatReminder:AudioTimer").apply { acquire() }
         tts = TextToSpeech(this, this)
     }
 
@@ -65,6 +69,8 @@ class ReminderService : Service(), TextToSpeech.OnInitListener {
         tts?.stop()
         tts?.shutdown()
         tts = null
+        wakeLock?.let { if (it.isHeld) it.release() }
+        wakeLock = null
         super.onDestroy()
     }
 
